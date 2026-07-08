@@ -1,0 +1,9 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Editores / SO
+*~
+.vscode/
+.idea/
+.DS_Store

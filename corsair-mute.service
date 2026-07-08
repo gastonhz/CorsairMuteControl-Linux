@@ -1,0 +1,15 @@
+[Unit]
+Description=Corsair HS70 mute button -> PipeWire mic toggle
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+# Espera hasta ~30s a que PipeWire de usuario responda, para que el primer toggle tras
+# login no falle por orden de arranque. Nunca bloquea el arranque del servicio (exit 0).
+ExecStartPre=/bin/sh -c 'for i in $(seq 1 30); do /usr/bin/wpctl status >/dev/null 2>&1 && exit 0; sleep 1; done; exit 0'
+ExecStart=%h/.local/bin/corsair-mute-daemon.py
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,15 @@
+# Corsair HS70 Pro Wireless — botón de mute
+#
+# Objetivo: dar acceso al usuario de la sesión gráfica activa sobre la interfaz HID
+# vendor-specific del headset (la que emite el report del botón de mute) y crear un
+# symlink estable, ya que el número de /dev/hidrawN no es estable entre reboots.
+#
+# - idVendor/idProduct: Corsair HS70 Pro Wireless (1b1c:0a4f). Ambos ATTRS viven en el
+#   mismo device padre (el device USB), condición necesaria para que udev matchee: todos
+#   los ATTRS{} de una misma regla deben satisfacerse en UN mismo padre.
+#   NO agregar ATTRS{bInterfaceNumber}: vive en un padre distinto (la interfaz USB) y
+#   rompe el match. No hace falta: hidraw3 es la única hidraw que expone este device.
+# - TAG+="uaccess": systemd-logind otorga una ACL de lectura/escritura al usuario de la
+#   sesión activa (no requiere grupo plugdev ni re-login).
+# - SYMLINK+="corsair-hs70": path estable /dev/corsair-hs70.
+KERNEL=="hidraw*", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="0a4f", TAG+="uaccess", SYMLINK+="corsair-hs70"
