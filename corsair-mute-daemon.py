@@ -28,22 +28,24 @@ import wave
 # --- Configuración ---------------------------------------------------------------------
 
 # Frame de 5 bytes que emite el botón (verificado empíricamente con captura cruda):
-#   byte0 = 0x64                      (constante)
+#   byte0 = 0x64                      (constante — ancla)
 #   byte1 = estado: 0x02 al APRETAR, 0x00 al soltar, 0x80 = botón de POWER (a ignorar)
-#   byte2 = VARIABLE (batería/señal: 0x52/0x55/0x56/0x4c...) -> NO forma parte del patrón
-#   byte3 = 0xb1                      (constante)
-#   byte4 = 0x01                      (constante)
+#   byte2 = VARIABLE entre sesiones (batería/señal: 0x52/0x55/0x56/0x4c/0x64...) -> ignorar
+#   byte3 = 0xb1                      (constante — ancla)
+#   byte4 = VARIABLE entre sesiones (0x01 en una sesión, 0x05 en otra) -> NO chequear
 # Detectamos solo la PULSACIÓN del mute (byte1==0x02): un toggle por press, ignorando el
 # release (0x00) y el botón de power (0x80). El estado muteado/desmuteado lo lleva PipeWire.
+# Anclamos SOLO en byte0/byte1/byte3: byte2 y byte4 varían entre sesiones. Se verificó por
+# captura cruda que byte4 pasó de 0x01 (jul 21) a 0x05 (jul 23), y el match exacto de los 5
+# bytes dejaba de togglear. byte2/byte4 parecen codificar estado (batería/señal/carga).
 FRAME_LEN = 5
-B0, B1_PRESS, B3, B4 = 0x64, 0x02, 0xb1, 0x01
+B0, B1_PRESS, B3 = 0x64, 0x02, 0xb1
 
 
 def is_mute_press(data):
-    """True si el buffer contiene un frame de PULSACIÓN del botón de mute (ignora byte2)."""
+    """True si el buffer contiene un frame de PULSACIÓN del botón (ancla byte0/byte1/byte3)."""
     for i in range(len(data) - (FRAME_LEN - 1)):
-        if (data[i] == B0 and data[i + 1] == B1_PRESS
-                and data[i + 3] == B3 and data[i + 4] == B4):
+        if data[i] == B0 and data[i + 1] == B1_PRESS and data[i + 3] == B3:
             return True
     return False
 

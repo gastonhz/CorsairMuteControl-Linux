@@ -71,20 +71,29 @@ Frame de **5 bytes**. La primera lectura (`64 02 56 b1 01`) era engañosa: el by
 fijo. Estructura real verificada:
 
 ```
-byte0 = 0x64                (constante)
+byte0 = 0x64                (constante — ANCLA)
 byte1 = estado: 0x02 = APRETAR | 0x00 = soltar | 0x80 = botón de POWER (ignorar)
-byte2 = VARIABLE (batería/señal: 0x52/0x55/0x56/0x4c...) -> NO es parte del patrón
-byte3 = 0xb1                (constante)
-byte4 = 0x01                (constante)
+byte2 = VARIABLE entre sesiones (batería/señal: 0x52/0x55/0x56/0x4c/0x64...) -> NO es patrón
+byte3 = 0xb1                (constante — ANCLA)
+byte4 = VARIABLE entre sesiones (se observó 0x01 y 0x05) -> NO es patrón
 ```
 
-Cada pulsación del mute emite un par **press** (`64 02 xx b1 01`) + **release**
-(`64 00 xx b1 01`). El botón de power emite `64 80 xx b1 01`.
+Cada pulsación del mute emite un par **press** (`64 02 xx b1 xx`) + **release**
+(`64 00 xx b1 xx`). El botón de power emite `64 80 xx b1 xx`.
 
-**Importante:** el daemon detecta SOLO la pulsación (`byte1==0x02`, ignorando byte2), con
-lo que hace un toggle por press, ignora el release y el botón de power. NO hay un byte que
-distinga "muteado" de "desmuteado" del mic: ese estado lo lleva PipeWire (cada press =
-`wpctl set-mute <id> toggle`). El match exacto de 5 bytes NO sirve porque byte2 varía.
+**Importante:** el daemon detecta SOLO la pulsación anclando en **byte0=0x64, byte1=0x02,
+byte3=0xb1** (ignorando byte2 y byte4), con lo que hace un toggle por press e ignora el
+release (byte1=0x00) y el botón de power (byte1=0x80). NO hay un byte que distinga "muteado"
+de "desmuteado" del mic: ese estado lo lleva PipeWire (cada press = `wpctl set-mute <id>
+toggle`).
+
+**GOTCHA verificado (2026-07-23):** el match exacto de los 5 bytes NO sirve. Además de byte2,
+el **byte4 también varía entre sesiones/reboots** (era `0x01` el 21-jul, pasó a `0x05` el
+23-jul, probablemente estado de carga/señal — coincidió con el cable USB conectado). El
+daemon original exigía `byte4==0x01` y dejó de togglear cuando el firmware/estado lo cambió a
+`0x05`: el botón emitía reports perfectos pero `is_mute_press()` nunca matcheaba. Fix: anclar
+solo en byte0/byte1/byte3. Captura de diagnóstico: leer `/dev/corsair-hs70` en crudo (con el
+servicio parado) y apretar el botón — si salen bytes, el HW anda y el bug está en el match.
 
 ### Identificadores del device (del `evtest` y `lsusb`)
 - **VID:** `1b1c` (Corsair)
